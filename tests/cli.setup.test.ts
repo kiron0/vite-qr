@@ -855,3 +855,33 @@ describe('package dependency lookup', () => {
     expect(hasPackageDependency(app, 'react')).toBe(false);
   });
 });
+
+describe('config formatting', () => {
+  it('keeps trailing commas valid in a multi-line plugin list', () => {
+    const source = 'export default {\n  plugins: [\n    a(),\n  ],\n};\n';
+    expect(injectViteQRCode(source, '/tmp/vite.config.mjs')).toBe(
+      "import viteQRCode from 'vite-qr';\nexport default {\n  plugins: [\n    a(),\n    viteQRCode(),\n  ],\n};\n"
+    );
+  });
+
+  it('keeps single-line plugin lists on one line', () => {
+    expect(
+      injectViteQRCode('export default { plugins: [a(), b(),].filter(Boolean) };', '/tmp/v.mjs')
+    ).toContain('plugins: [a(), b(), viteQRCode(),].filter(Boolean)');
+  });
+
+  it('uses import syntax in ES module .js configs', () => {
+    const configPath = path.join(makeTempDir(), 'vite.config.js');
+    expect(injectViteQRCode('export default {};\n', configPath)).toContain(
+      "import viteQRCode from 'vite-qr';"
+    );
+    expect(injectViteQRCode('module.exports = {};\n', configPath)).toContain(
+      "const viteQRCode = require('vite-qr');"
+    );
+  });
+
+  it('keeps the package.json indentation', () => {
+    const { source } = ensureDevScriptHasHost('{\n\t"scripts": {\n\t\t"dev": "vite"\n\t}\n}\n');
+    expect(source).toBe('{\n\t"scripts": {\n\t\t"dev": "vite --host"\n\t}\n}\n');
+  });
+});

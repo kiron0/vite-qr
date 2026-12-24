@@ -511,7 +511,7 @@ export function ensureDevScriptHasHost(packageJsonSource: string): DevScriptHost
   }
 
   return {
-    source: `${JSON.stringify(
+    source: formatPackageJson(
       {
         ...parsed,
         scripts: {
@@ -519,11 +519,17 @@ export function ensureDevScriptHasHost(packageJsonSource: string): DevScriptHost
           dev: updatedDevScript,
         },
       },
-      null,
-      2
-    )}\n`,
+      packageJsonSource
+    ),
     status: 'updated',
   };
+}
+
+function formatPackageJson(data: PackageJsonData, originalSource: string): string {
+  const indent = originalSource.match(/\n([ \t]+)"/)?.[1] ?? '  ';
+  const newline = originalSource.includes('\r\n') ? '\r\n' : '\n';
+  const end = /\n\s*$/.test(originalSource) ? '\n' : '';
+  return `${JSON.stringify(data, null, indent)}${end}`.replace(/\n/g, newline);
 }
 
 function getDependencyVersionFromPackageJson(
@@ -1165,6 +1171,19 @@ function findPluginCallExpression(
   return found;
 }
 
+function detectSourceFormat(filePath: string, source: string): ConfigFormat {
+  const format = detectConfigFormat(filePath);
+  if (format !== 'cjs') return format;
+
+  const usesEsm = createSourceFile(filePath, source).statements.some(
+    (statement) =>
+      ts.isImportDeclaration(statement) ||
+      ts.isExportDeclaration(statement) ||
+      (ts.isExportAssignment(statement) && !statement.isExportEquals)
+  );
+  return usesEsm ? 'esm' : 'cjs';
+}
+
 function buildImportLine(callee: string, format: ConfigFormat): string {
   if (format === 'cjs') return `const ${callee} = require('vite-qr');`;
   return `import ${callee} from 'vite-qr';`;
@@ -1202,6 +1221,13 @@ function prependImport(source: string, filePath: string, importLine: string): st
   }
 
   return `${source.slice(0, insertPos)}\n${importLine}${source.slice(insertPos)}`;
+}
+
+function getElementSeparator(array: ts.ArrayLiteralExpression, sourceFile: ts.SourceFile): string {
+  const start = array.elements.at(-1)!.getStart(sourceFile);
+  const lineStart = sourceFile.text.lastIndexOf('\n', start - 1) + 1;
+  const indent = sourceFile.text.slice(lineStart, start);
+  return lineStart > 0 && /^[ \t]*$/.test(indent) ? `,\n${indent}` : ', ';
 }
 
 function detectInnerIndent(
@@ -1437,7 +1463,9 @@ export function injectViteQRCode(source: string, filePath: string, force = false
         if (arrayInitializer.array.elements.length === 0) {
           updated = `${source.slice(0, arrayInitializer.array.getStart(sourceFile))}[${pluginCall}]${suffix}${source.slice(initializer.getEnd())}`;
         } else {
-          updated = `${source.slice(0, arrayInitializer.array.getEnd() - 1)}, ${pluginCall}]${suffix}${source.slice(initializer.getEnd())}`;
+          const separator = getElementSeparator(arrayInitializer.array, sourceFile);
+          const insertPos = arrayInitializer.array.elements.at(-1)!.getEnd();
+          updated = `${source.slice(0, insertPos)}${separator}${pluginCall}${source.slice(insertPos)}`;
         }
       } else {
         const initializerText = source.slice(
@@ -1461,7 +1489,7 @@ export function injectViteQRCode(source: string, filePath: string, force = false
     updated = prependImport(
       updated,
       filePath,
-      buildImportLine(binding.callee, detectConfigFormat(filePath))
+      buildImportLine(binding.callee, detectSourceFormat(filePath, source))
     );
   }
 

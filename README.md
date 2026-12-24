@@ -41,6 +41,8 @@ npm run dev
 
 When the dev server is reachable, `vite-qr` prints LAN URLs and QR codes in the terminal.
 
+Vite only accepts connections from your own computer by default. Start it with `vite --host`, or set `server.host: true`, so other devices can open the page.
+
 ## CLI
 
 ```bash

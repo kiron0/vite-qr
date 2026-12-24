@@ -1,6 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import type { Plugin, ViteDevServer } from 'vite';
-import type { ViteQRCodeOptions } from '../types';
+import type { QRCodeLogger, ViteQRCodeOptions } from '../types';
 import { getLocalNetworkUrls, printQRCodes, printResolvedQRCodes } from '../utils';
 
 const RETRY_DELAY_MS = 2000;
@@ -14,6 +14,28 @@ function getServerPort(server: ViteDevServer): number | null {
   }
 
   return (address as AddressInfo).port;
+}
+
+function isLocalOnly(server: ViteDevServer): boolean {
+  const address = server.httpServer?.address();
+  if (!address || typeof address === 'string') {
+    return false;
+  }
+
+  return address.address === '::1' || address.address?.startsWith('127.') === true;
+}
+
+function getBasePath(server: ViteDevServer): string | undefined {
+  const { base } = server.config;
+  return base?.startsWith('/') && base !== '/' ? base : undefined;
+}
+
+function silenceWarnings(options: ViteQRCodeOptions): ViteQRCodeOptions {
+  const logger: QRCodeLogger = options.logger ?? console;
+  return {
+    ...options,
+    logger: { log: (...args) => logger.log(...args), warn: () => undefined },
+  };
 }
 
 function inferProtocol(server: ViteDevServer, options: ViteQRCodeOptions): 'http' | 'https' {
@@ -93,7 +115,12 @@ function printForServer(server: ViteDevServer, options: ViteQRCodeOptions): bool
       );
     }
 
-    return printQRCodes(port, normalizedOptions).length > 0;
+    return (
+      printQRCodes(port, {
+        ...normalizedOptions,
+        path: options.path ?? getBasePath(server),
+      }).length > 0
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (options.logger?.warn) {
@@ -125,6 +152,7 @@ export function viteQRCode(options: ViteQRCodeOptions = {}): Plugin {
       }
 
       let hasPrinted = false;
+      let hasFailed = false;
       let printTimer: ReturnType<typeof setTimeout> | null = null;
       let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -162,6 +190,7 @@ export function viteQRCode(options: ViteQRCodeOptions = {}): Plugin {
             print();
           }
         }, RETRY_DELAY_MS);
+        retryTimer.unref?.();
       };
 
       const print = () => {
@@ -171,8 +200,19 @@ export function viteQRCode(options: ViteQRCodeOptions = {}): Plugin {
           return;
         }
 
-        const printed = printForServer(server, options);
+        if (isLocalOnly(server)) {
+          if (!hasFailed) {
+            (options.logger ?? console).warn?.(
+              '[vite-qr] The dev server only accepts connections from this computer. Start it with --host to get a QR code.'
+            );
+          }
+          hasFailed = true;
+          return;
+        }
+
+        const printed = printForServer(server, hasFailed ? silenceWarnings(options) : options);
         hasPrinted = printed || hasPrinted;
+        hasFailed = !printed;
 
         if (printed) {
           clearRetryTimer();

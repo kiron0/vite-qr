@@ -42,10 +42,10 @@ async function ensurePackageInstalled(
   pm: PackageManager,
   cwd: string,
   quiet: boolean
-): Promise<void> {
+): Promise<boolean> {
   if (isPackageInstalled(cwd)) {
     if (!quiet) clack.log.info('vite-qr is already installed.');
-    return;
+    return true;
   }
 
   const installCmd = buildInstallCmd(pm);
@@ -55,9 +55,11 @@ async function ensurePackageInstalled(
   try {
     execSync(installCmd, { cwd, stdio: 'pipe' });
     spinner.stop('vite-qr installed successfully.');
+    return true;
   } catch {
     spinner.stop('Installation failed. Run manually:');
     clack.log.warn(`  ${installCmd}`);
+    return false;
   }
 }
 
@@ -222,7 +224,11 @@ export async function runInit(opts: InitOptions = {}): Promise<void> {
     }
   }
 
-  await ensurePackageInstalled(pm, packageRoot, opts.quiet ?? false);
+  if (!(await ensurePackageInstalled(pm, packageRoot, opts.quiet ?? false))) {
+    clack.outro('Your Vite config is ready, but vite-qr still has to be installed.');
+    process.exitCode = 1;
+    return;
+  }
 
   const outroLines = [
     'vite-qr is configured.',
