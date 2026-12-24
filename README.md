@@ -7,7 +7,7 @@
 Open your Vite app on your phone without typing an address.<br>
 Start your dev server and scan the QR code in your terminal.
 
-[Website](https://viteqr.js.org) · [npm](https://www.npmjs.com/package/vite-qr) · [Report a bug](https://github.com/kiron0/vite-qr/issues)
+[Website](https://viteqr.js.org) · [npm](https://www.npmjs.com/package/vite-qr) · [Changelog](https://github.com/kiron0/vite-qr/blob/main/CHANGELOG.md) · [Report a bug](https://github.com/kiron0/vite-qr/issues)
 
 [![npm version](https://img.shields.io/npm/v/vite-qr.svg)](https://www.npmjs.com/package/vite-qr)
 [![MIT license](https://img.shields.io/npm/l/vite-qr.svg)](https://github.com/kiron0/vite-qr/blob/main/LICENSE)
@@ -102,11 +102,11 @@ Pass them to the plugin, such as `viteQRCode({ once: false })`.
 ## Good to know
 
 - With `--host`, anyone on your network can open your dev server. Leave it off on networks you do not trust.
-- The code uses your terminal's colors. If your camera cannot read it on a dark theme, try a light one or type the address.
+- The code is black on white. When the output goes through another tool, or your terminal has few colors, it uses your theme's colors instead, which some cameras cannot read on a dark theme.
 - If your phone cannot connect, check that your firewall allows the port and that the network lets devices reach each other.
 
 Using Next.js? Try [next-qr](https://github.com/kiron0/next-qr).
 
 ## Links
 
-[Website](https://viteqr.js.org) · [Report a bug](https://github.com/kiron0/vite-qr/issues) · [MIT license](https://github.com/kiron0/vite-qr/blob/main/LICENSE)
+[Website](https://viteqr.js.org) · [Changelog](https://github.com/kiron0/vite-qr/blob/main/CHANGELOG.md) · [Report a bug](https://github.com/kiron0/vite-qr/issues) · [MIT license](https://github.com/kiron0/vite-qr/blob/main/LICENSE)

@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node: 20 }
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: ubuntu-latest, node: 26 }
+          - { os: macos-latest, node: 24 }
+          - { os: windows-latest, node: 24 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: npm run check
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: npm run format:check
+      - run: bun audit
+      - name: Test the package in a clean project
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          project=$(mktemp -d)
+          npm pack --pack-destination "$project"
+          cd "$project"
+          echo '{"name":"vite-qr-smoke","private":true,"type":"module","scripts":{"dev":"vite"}}' > package.json
+          printf 'export default {\n  plugins: [],\n};\n' > vite.config.js
+          npm install --save-dev --ignore-scripts --no-audit --no-fund vite "./vite-qr-$version.tgz"
+          test "$(node_modules/.bin/vite-qr --version)" = "$version"
+          node -e "if (typeof require('vite-qr') !== 'function') process.exit(1)"
+          node --input-type=module -e "import plugin from 'vite-qr'; if (typeof plugin !== 'function') process.exit(1)"
+          node_modules/.bin/vite-qr init --skip
+          grep -q 'viteQRCode()' vite.config.js
+          grep -q 'vite --host' package.json
+          node_modules/.bin/vite-qr doctor
