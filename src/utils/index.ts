@@ -7,7 +7,8 @@ import type { NetworkOptions, PluginOptions, QRCodeLogger } from '../types';
 const DEFAULT_LOGGER: QRCodeLogger = console;
 const LINK_LOCAL_PREFIX = '169.254.';
 const IPV6_LINK_LOCAL_PREFIX = 'fe80:';
-const MARGIN = 0;
+const BLACK_ON_WHITE = '\u001B[38;5;16;48;5;231m';
+const RESET_COLOR = '\u001B[0m';
 
 type NetworkInterfaceFamily = 'IPv4' | 'IPv6';
 
@@ -185,6 +186,11 @@ function normalizePrintableUrls(urls: string[], options: NetworkOptions = {}): s
       continue;
     }
 
+    const host = parsed.hostname.replace(/^\[|\]$/g, '');
+    if (!isIncludedHost(host, options) || isExcludedHost(host, options)) {
+      continue;
+    }
+
     if (options.protocol) {
       parsed.protocol = `${options.protocol}:`;
     }
@@ -218,6 +224,7 @@ function printUrls(
     return [];
   }
 
+  const isColored = supportsColor(options.logger);
   logger.log('');
   logger.log('Visit your Vite app on mobile:');
   for (const url of finalUrls) {
@@ -229,7 +236,7 @@ function printUrls(
         ? ' (recommended)'
         : '';
     logger.log(`${url}${preferredLabel}`);
-    logger.log(renderQR(url));
+    logger.log(renderQR(url, isColored));
   }
   printThanksMessage((...args: unknown[]) => logger.log(...args));
   logger.log('');
@@ -273,21 +280,19 @@ function getLocalNetworkEntries(port: number, options: NetworkOptions = {}): Net
   return Array.from(urls.values()).sort((left, right) => compareEntries(left, right, options));
 }
 
-export function renderQR(url: string): string {
-  const { data, size } = encode(url);
+function supportsColor(logger?: QRCodeLogger): boolean {
+  const usesConsole = logger === undefined || logger === console;
+  return usesConsole && process.stdout.isTTY === true && process.stdout.hasColors?.(256) === true;
+}
 
-  const isDark = (row: number, col: number): boolean => {
-    if (row < 0 || row >= size || col < 0 || col >= size) return false;
-    return data[row]?.[col] === true;
-  };
+export function renderQR(url: string, isColored = false): string {
+  const { data, size } = isColored ? encode(url, { border: 2 }) : encode(url);
+  const isDark = (row: number, col: number): boolean => data[row]?.[col] === true;
 
   const lines: string[] = [];
-  const width = size + MARGIN * 2;
-  const blank = ' '.repeat(width);
-  lines.push(blank);
-  for (let row = -MARGIN; row < size + MARGIN; row += 2) {
+  for (let row = 0; row < size; row += 2) {
     let line = '';
-    for (let col = -MARGIN; col < size + MARGIN; col++) {
+    for (let col = 0; col < size; col++) {
       const top = isDark(row, col);
       const bottom = isDark(row + 1, col);
       if (top && bottom) line += '\u2588';
@@ -295,10 +300,11 @@ export function renderQR(url: string): string {
       else if (bottom) line += '\u2584';
       else line += ' ';
     }
-    lines.push(line);
+    lines.push(isColored ? `${BLACK_ON_WHITE}${line}${RESET_COLOR}` : line);
   }
-  lines.push(blank);
-  return lines.join('\n');
+
+  const blank = isColored ? '' : ' '.repeat(size);
+  return [blank, ...lines, blank].join('\n');
 }
 
 export function getLocalNetworkUrls(port: number, options: NetworkOptions = {}): string[] {

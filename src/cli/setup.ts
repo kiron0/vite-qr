@@ -109,7 +109,10 @@ function getViteCommandIndex(tokens: string[], startIndex: number): number | nul
     return startIndex;
   }
 
-  if ((tokens[startIndex] === 'npx' || tokens[startIndex] === 'bunx') && tokens[startIndex + 1] === 'vite') {
+  if (
+    (tokens[startIndex] === 'npx' || tokens[startIndex] === 'bunx') &&
+    tokens[startIndex + 1] === 'vite'
+  ) {
     return startIndex + 1;
   }
 
@@ -224,7 +227,10 @@ function insertCommandToken(
   return `${command.slice(0, tokens[insertIndex].start)}${insertedToken} ${command.slice(tokens[insertIndex].start)}`;
 }
 
-function addHostToSimpleCommand(devScript: string, tokens: CommandToken[] | null = null): string | null {
+function addHostToSimpleCommand(
+  devScript: string,
+  tokens: CommandToken[] | null = null
+): string | null {
   const parsedTokens = tokens ?? tokenizeCommand(devScript);
   if (!parsedTokens || parsedTokens.length === 0) {
     return null;
@@ -267,10 +273,7 @@ function addHostToSimpleCommand(devScript: string, tokens: CommandToken[] | null
   return insertCommandToken(devScript, parsedTokens, insertIndex, '--host');
 }
 
-function addHostToCrossEnvShellCommand(
-  devScript: string,
-  tokens: CommandToken[]
-): string | null {
+function addHostToCrossEnvShellCommand(devScript: string, tokens: CommandToken[]): string | null {
   let startIndex = 1;
 
   while (
@@ -441,12 +444,18 @@ function addHostToDevScript(devScript: string): string | null {
       continue;
     }
 
-    const groupScript = updated.slice(groupTokens[0].start, groupTokens[groupTokens.length - 1].end);
-    const updatedGroupScript = addHostToCommandGroup(groupScript, groupTokens.map((token) => ({
-      ...token,
-      end: token.end - groupTokens[0].start,
-      start: token.start - groupTokens[0].start,
-    })));
+    const groupScript = updated.slice(
+      groupTokens[0].start,
+      groupTokens[groupTokens.length - 1].end
+    );
+    const updatedGroupScript = addHostToCommandGroup(
+      groupScript,
+      groupTokens.map((token) => ({
+        ...token,
+        end: token.end - groupTokens[0].start,
+        start: token.start - groupTokens[0].start,
+      }))
+    );
 
     if (updatedGroupScript === null) {
       continue;
@@ -488,7 +497,12 @@ export function ensureDevScriptHasHost(packageJsonSource: string): DevScriptHost
   }
 
   const scripts = parsed.scripts;
-  if (!scripts || typeof scripts !== 'object' || Array.isArray(scripts) || typeof scripts.dev !== 'string') {
+  if (
+    !scripts ||
+    typeof scripts !== 'object' ||
+    Array.isArray(scripts) ||
+    typeof scripts.dev !== 'string'
+  ) {
     return {
       source: packageJsonSource,
       status: 'missing-dev-script',
@@ -1100,11 +1114,17 @@ function getPluginsArrayInitializer(
     return null;
   }
 
-  if (!ts.isPropertyAccessExpression(expression.expression) || expression.expression.name.text !== 'filter') {
+  if (
+    !ts.isPropertyAccessExpression(expression.expression) ||
+    expression.expression.name.text !== 'filter'
+  ) {
     return null;
   }
 
-  if (expression.arguments.length !== 1 || expression.arguments[0]?.getText(sourceFile) !== 'Boolean') {
+  if (
+    expression.arguments.length !== 1 ||
+    expression.arguments[0]?.getText(sourceFile) !== 'Boolean'
+  ) {
     return null;
   }
 

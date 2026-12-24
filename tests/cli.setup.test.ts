@@ -287,9 +287,7 @@ describe('injectViteQRCode', () => {
 
     const transformed = injectViteQRCode(source, '/tmp/vite.config.ts');
 
-    expect(transformed).toContain(
-      'plugins: [react(), legacy(), viteQRCode()].filter(Boolean)'
-    );
+    expect(transformed).toContain('plugins: [react(), legacy(), viteQRCode()].filter(Boolean)');
     expect(transformed?.match(/plugins:/g)).toHaveLength(1);
   });
 

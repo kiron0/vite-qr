@@ -124,7 +124,9 @@ export async function runInit(opts: InitOptions = {}): Promise<void> {
   const relConfig = path.relative(cwd, configPath);
   const relProjectRoot = path.relative(cwd, projectRoot);
   const packageJsonExists = packageJsonPath !== null;
-  const relPackageJson = packageJsonExists ? path.relative(cwd, packageJsonPath) || 'package.json' : null;
+  const relPackageJson = packageJsonExists
+    ? path.relative(cwd, packageJsonPath) || 'package.json'
+    : null;
   const packageJsonSource = packageJsonExists ? fs.readFileSync(packageJsonPath, 'utf-8') : null;
   const devScriptUpdate = packageJsonSource ? ensureDevScriptHasHost(packageJsonSource) : null;
   const hostManualStep = getHostManualStep(
@@ -180,7 +182,8 @@ export async function runInit(opts: InitOptions = {}): Promise<void> {
     }
 
     const confirmed = await clack.confirm({
-      message: plannedChanges.length === 1 ? `${plannedChanges[0]}?` : `${plannedChanges.join(' and ')}?`,
+      message:
+        plannedChanges.length === 1 ? `${plannedChanges[0]}?` : `${plannedChanges.join(' and ')}?`,
       initialValue: true,
     });
     if (clack.isCancel(confirmed) || !confirmed) {
