@@ -168,6 +168,14 @@ describe('renderQR', () => {
     const dataLine = lines[1]!;
     expect(dataLine).toMatch(/[\u2580\u2584\u2588]/);
   });
+
+  it('prints dark on white with a border when colored', () => {
+    uqrEncode.mockReturnValue(fakeUqr(2, true));
+    expect(renderQR('http://example.com', true)).toBe(
+      '\n\u001B[38;5;16;48;5;231m\u2588\u2588\u001B[0m\n'
+    );
+    expect(uqrEncode).toHaveBeenCalledWith('http://example.com', { border: 2 });
+  });
 });
 
 describe('printQRCodes', () => {
@@ -293,5 +301,22 @@ describe('printResolvedQRCodes', () => {
 
     expect(urls).toEqual(['https://192.168.1.20:5173/preview']);
     expect(logger.log).toHaveBeenNthCalledWith(3, 'https://192.168.1.20:5173/preview');
+  });
+
+  it('honors included and excluded hosts', () => {
+    const logger = { log: vi.fn(), warn: vi.fn() };
+    const urls = [
+      'http://192.168.1.20:5173/',
+      'http://10.0.0.4:5173/',
+      'http://[2001:db8::1]:5173/',
+    ];
+
+    expect(printResolvedQRCodes(urls, { logger, includeHosts: ['2001:db8::1'] })).toEqual([
+      'http://[2001:db8::1]:5173',
+    ]);
+    expect(printResolvedQRCodes(urls, { logger, excludeHosts: ['10.0.0.4'] })).toEqual([
+      'http://[2001:db8::1]:5173',
+      'http://192.168.1.20:5173',
+    ]);
   });
 });

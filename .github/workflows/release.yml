@@ -1,0 +1,139 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+env:
+  TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion == 'success')
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Resolve missing release
+        id: meta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid package version" >&2
+            exit 1
+          fi
+          tag="v$version"
+          git check-ref-format "refs/tags/$tag"
+          if result=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --silent 2>&1); then
+            echo "Release $tag already exists."
+          elif [[ "$result" == *"HTTP 404"* ]]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "$result" >&2
+            exit 1
+          fi
+      - uses: oven-sh/setup-bun@v2
+        if: steps.meta.outputs.tag
+        with:
+          bun-version: 1.4.5
+      - name: Validate package
+        if: steps.meta.outputs.tag
+        shell: bash
+        run: |
+          bun install --frozen-lockfile
+          npm run check
+          bun audit
+          npm pack --dry-run
+
+  release:
+    needs: verify
+    if: needs.verify.outputs.tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify or create version tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            if [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" != "$TARGET_SHA" ]]; then
+              echo "Tag $TAG points to a different commit." >&2
+              exit 1
+            fi
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$TAG" -f sha="$TARGET_SHA" --silent
+          fi
+      - name: Create GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${TAG#v}
+          notes="$RUNNER_TEMP/release-notes.md"
+          : > "$notes"
+          if [[ -f CHANGELOG.md ]]; then
+            awk -v heading="## $version" '
+              $0 == heading { found=1; next }
+              found && /^## / { exit }
+              found { print }
+            ' CHANGELOG.md > "$notes"
+          fi
+          flags=()
+          if grep -qs '[^[:space:]]' "$notes"; then
+            printf '\n' >> "$notes"
+          else
+            flags+=(--generate-notes)
+          fi
+          if [[ "${version%%+*}" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          cat >> "$notes" <<EOF
+          ## Install from npm
+
+          \`\`\`bash
+          npm install -D vite-qr@$version
+          \`\`\`
+
+          npm publication is separate from this GitHub release.
+
+          **Full changelog:** https://github.com/$GITHUB_REPOSITORY/commits/$TAG
+          EOF
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET_SHA" --verify-tag --title "$TAG" \
+            --notes-file "$notes" "${flags[@]}"

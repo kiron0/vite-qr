@@ -1,159 +1,112 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/kiron0/vite-qr/main/images/icon.png" alt="" width="96" height="96">
+
 # vite-qr
 
-Print QR codes for your local Vite dev server so phones and tablets on the same network can open it instantly.
+Open your Vite app on your phone without typing an address.<br>
+Start your dev server and scan the QR code in your terminal.
 
-## Install
+[Website](https://viteqr.js.org) · [npm](https://www.npmjs.com/package/vite-qr) · [Changelog](https://github.com/kiron0/vite-qr/blob/main/CHANGELOG.md) · [Report a bug](https://github.com/kiron0/vite-qr/issues)
+
+[![npm version](https://img.shields.io/npm/v/vite-qr.svg)](https://www.npmjs.com/package/vite-qr)
+[![MIT license](https://img.shields.io/npm/l/vite-qr.svg)](https://github.com/kiron0/vite-qr/blob/main/LICENSE)
+
+</div>
+
+## Scan it and test
+
+<img src="https://raw.githubusercontent.com/kiron0/vite-qr/main/images/dev.png" alt="npm run dev prints http://192.168.1.20:5199 and its QR code above the usual Vite output" width="560">
+
+The code appears each time you start the server. Your phone has to be on the same network as your computer.
+
+## Quick start
+
+You need Vite 5 or newer and Node.js 20 or newer. Run this in your project:
+
+```bash
+npx vite-qr@latest init
+npm run dev
+```
+
+`init` installs vite-qr, adds it to your Vite config, and adds `--host` to your `dev` script so your phone can connect.
+
+### Set it up by hand
 
 ```bash
 npm install -D vite-qr
 ```
 
-`vite >= 5` is required.
-
-## Quick Start
-
-`vite.config.ts`
-
 ```ts
 import { defineConfig } from 'vite';
 import viteQRCode from 'vite-qr';
 
 export default defineConfig({
+  server: { host: true },
   plugins: [viteQRCode()],
 });
 ```
 
-`vite.config.js` / `vite.config.cjs`
+In a CommonJS config, use `const viteQRCode = require('vite-qr')`.
 
-```js
-const viteQRCode = require('vite-qr');
+## And the rest
 
-module.exports = {
-  plugins: [viteQRCode()],
-};
-```
+| Feature                      | Details                                                             |
+| ---------------------------- | ------------------------------------------------------------------- |
+| **Right address**            | Follows your port, your `base` path and HTTPS                       |
+| **Tells you what's missing** | Says so when the server only accepts connections from your computer |
+| **Several networks**         | Prints a code for each address, or only the ones you choose         |
+| **Waits for Wi-Fi**          | Started offline? The code appears once you are connected            |
+| **Monorepos**                | Run `init` from the root when the workspace has one Vite app        |
+| **Only in development**      | Does nothing in `vite build`                                        |
 
-Run your dev server as usual:
+## Commands
 
-```bash
-npm run dev
-```
+| Command          | What it does                                     |
+| ---------------- | ------------------------------------------------ |
+| `vite-qr init`   | Set up vite-qr in your project                   |
+| `vite-qr doctor` | Check the setup and say how to fix what is wrong |
 
-When the dev server is reachable, `vite-qr` prints LAN URLs and QR codes in the terminal.
+| Option for `init` | Purpose                                    |
+| ----------------- | ------------------------------------------ |
+| `--check`         | Show the changes without writing any files |
+| `--skip`          | Do not ask for confirmation                |
+| `--force`         | Add the plugin again, even if it is there  |
+| `--quiet`         | Print less                                 |
 
-## CLI
+## Settings
 
-```bash
-vite-qr init
-vite-qr doctor
-```
+Pass them to the plugin, such as `viteQRCode({ once: false })`.
 
-`init` can run from the app directory, a nested folder inside the app, or a workspace root when exactly one Vite app is found.
-It injects `viteQRCode()` and, when possible, updates the detected `dev` script to include `--host`.
+| Setting           | Default          | Purpose                                                         |
+| ----------------- | ---------------- | --------------------------------------------------------------- |
+| `enabled`         | `true`           | Set to `false` to turn it off                                   |
+| `once`            | `true`           | Set to `false` to print again when files change                 |
+| `path`            | Your `base` path | Open another page, such as `/login`                             |
+| `protocol`        | From your server | `http` or `https`                                               |
+| `hostFamily`      | `ipv4`           | `ipv4`, `ipv6` or `all`                                         |
+| `includeHosts`    | All addresses    | Use only these addresses                                        |
+| `excludeHosts`    | None             | Leave these addresses out                                       |
+| `preferInterface` | None             | Put one network first, such as `en0` or `wlan`                  |
+| `filter`          | None             | A function that gets each address and returns `true` to keep it |
+| `logger`          | `console`        | Your own `log` and `warn` functions                             |
 
-Flags:
+## Use it in your own scripts
 
-- `--skip` skips the confirmation prompt
-- `--force` re-injects `viteQRCode()`
-- `--check` shows planned changes without writing files
-- `--quiet` reduces non-essential output
+| Function                                | What it does                                            |
+| --------------------------------------- | ------------------------------------------------------- |
+| `printQRCodes(port, options)`           | Print the addresses and codes, and return the addresses |
+| `getLocalNetworkUrls(port, options)`    | Return the addresses without printing                   |
+| `getPreferredNetworkUrl(port, options)` | Return the first address, or `null`                     |
 
-## Plugin Behavior
+## Good to know
 
-`viteQRCode()` runs only in dev server mode.
+- With `--host`, anyone on your network can open your dev server. Leave it off on networks you do not trust.
+- The code is black on white. When the output goes through another tool, or your terminal has few colors, it uses your theme's colors instead, which some cameras cannot read on a dark theme.
+- If your phone cannot connect, check that your firewall allows the port and that the network lets devices reach each other.
 
-By default it prints once when the Vite dev server starts listening.
+Using Next.js? Try [next-qr](https://github.com/kiron0/next-qr).
 
-When `once: false` is passed, it also prints again on file changes while the dev server is still running.
+## Links
 
-When Vite exposes canonical resolved network URLs, `vite-qr` prefers those so printed QR targets keep the effective dev-server base path and origin.
-
-The plugin resolves the effective protocol in this order:
-
-- `options.protocol`
-- Vite HTTPS server config
-- `"http"`
-
-## Options
-
-```ts
-type ViteQRCodeOptions = {
-  enabled?: boolean;
-  once?: boolean;
-  path?: string;
-  protocol?: 'http' | 'https';
-  filter?: (url: string) => boolean;
-  logger?: {
-    log: (...args: unknown[]) => void;
-    warn?: (...args: unknown[]) => void;
-  };
-  hostFamily?: 'ipv4' | 'ipv6' | 'all';
-  includeHosts?: string[];
-  excludeHosts?: string[];
-  preferInterface?: string;
-};
-```
-
-Notes:
-
-- `enabled` disables the integration
-- `once` defaults to `true`
-- `path` is optional and usually stays at the root; when set, it overrides the printed URL path
-- `protocol` defaults to the Vite server protocol, then `"http"`
-- `hostFamily` defaults to `"ipv4"` and affects local interface discovery
-- `includeHosts` and `excludeHosts` match raw interface addresses discovered from local network interfaces
-- `preferInterface` influences local interface ordering and helps order resolved Vite URLs when available
-- `filter` runs on the final printed URLs
-
-## Examples
-
-Print again on file changes:
-
-```ts
-import { defineConfig } from 'vite';
-import viteQRCode from 'vite-qr';
-
-export default defineConfig({
-  plugins: [viteQRCode({ once: false })],
-});
-```
-
-Filter printed URLs:
-
-```ts
-import { defineConfig } from 'vite';
-import viteQRCode from 'vite-qr';
-
-export default defineConfig({
-  plugins: [viteQRCode({ filter: (url) => url.includes('192.168.') })],
-});
-```
-
-Prefer an interface:
-
-```ts
-import { defineConfig } from 'vite';
-import viteQRCode from 'vite-qr';
-
-export default defineConfig({
-  plugins: [viteQRCode({ preferInterface: 'wlan' })],
-});
-```
-
-## API
-
-### `viteQRCode(options?)`
-
-Creates a Vite dev-server plugin and prints QR codes when the server is listening.
-
-### `printQRCodes(port, options?)`
-
-Prints URLs and QR codes immediately from local interface discovery and returns the generated URLs.
-
-### `getLocalNetworkUrls(port, options?)`
-
-Returns LAN URLs without printing anything.
-
-### `getPreferredNetworkUrl(port, options?)`
-
-Returns the first URL after network preference ordering, or `null` when nothing is reachable.
+[Website](https://viteqr.js.org) · [Changelog](https://github.com/kiron0/vite-qr/blob/main/CHANGELOG.md) · [Report a bug](https://github.com/kiron0/vite-qr/issues) · [MIT license](https://github.com/kiron0/vite-qr/blob/main/LICENSE)

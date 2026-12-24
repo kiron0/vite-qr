@@ -166,12 +166,7 @@ describe('runInit', () => {
       title: 'wraps a shorthand non-array plugins expression',
     },
     {
-      configSource: [
-        'export default {',
-        '  plugins: getPlugins(),',
-        '};',
-        '',
-      ].join('\n'),
+      configSource: ['export default {', '  plugins: getPlugins(),', '};', ''].join('\n'),
       devScript: 'vite --open "/foo bar"',
       expectedConfig: 'plugins: [getPlugins(), viteQRCode()].filter(Boolean)',
       expectedDevScript: 'vite --host --open "/foo bar"',
@@ -342,9 +337,9 @@ describe('runInit', () => {
     expect(fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf-8')).toContain(
       'plugins: [viteQRCode()],'
     );
-    expect(readJson<{ scripts: { dev: string } }>(path.join(root, 'package.json')).scripts.dev).toBe(
-      'echo `vite`'
-    );
+    expect(
+      readJson<{ scripts: { dev: string } }>(path.join(root, 'package.json')).scripts.dev
+    ).toBe('echo `vite`');
     expect(outro).toHaveBeenLastCalledWith(
       expect.stringContaining('Add --host to the Vite command manually.')
     );
@@ -377,9 +372,9 @@ describe('runInit', () => {
     await runInit({ check: true, quiet: true, skip: true });
 
     expect(fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf-8')).toBe(originalConfig);
-    expect(readJson<{ scripts: { dev: string } }>(path.join(root, 'package.json')).scripts.dev).toBe(
-      'vite --port 3000'
-    );
+    expect(
+      readJson<{ scripts: { dev: string } }>(path.join(root, 'package.json')).scripts.dev
+    ).toBe('vite --port 3000');
     expect(logStep).toHaveBeenCalledWith('--- vite.config.ts original ---');
     expect(logStep).toHaveBeenCalledWith('--- vite.config.ts new ---');
     expect(logStep).toHaveBeenCalledWith('--- package.json original ---');

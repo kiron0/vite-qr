@@ -42,10 +42,10 @@ async function ensurePackageInstalled(
   pm: PackageManager,
   cwd: string,
   quiet: boolean
-): Promise<void> {
+): Promise<boolean> {
   if (isPackageInstalled(cwd)) {
     if (!quiet) clack.log.info('vite-qr is already installed.');
-    return;
+    return true;
   }
 
   const installCmd = buildInstallCmd(pm);
@@ -55,9 +55,11 @@ async function ensurePackageInstalled(
   try {
     execSync(installCmd, { cwd, stdio: 'pipe' });
     spinner.stop('vite-qr installed successfully.');
+    return true;
   } catch {
     spinner.stop('Installation failed. Run manually:');
     clack.log.warn(`  ${installCmd}`);
+    return false;
   }
 }
 
@@ -122,7 +124,9 @@ export async function runInit(opts: InitOptions = {}): Promise<void> {
   const relConfig = path.relative(cwd, configPath);
   const relProjectRoot = path.relative(cwd, projectRoot);
   const packageJsonExists = packageJsonPath !== null;
-  const relPackageJson = packageJsonExists ? path.relative(cwd, packageJsonPath) || 'package.json' : null;
+  const relPackageJson = packageJsonExists
+    ? path.relative(cwd, packageJsonPath) || 'package.json'
+    : null;
   const packageJsonSource = packageJsonExists ? fs.readFileSync(packageJsonPath, 'utf-8') : null;
   const devScriptUpdate = packageJsonSource ? ensureDevScriptHasHost(packageJsonSource) : null;
   const hostManualStep = getHostManualStep(
@@ -178,7 +182,8 @@ export async function runInit(opts: InitOptions = {}): Promise<void> {
     }
 
     const confirmed = await clack.confirm({
-      message: plannedChanges.length === 1 ? `${plannedChanges[0]}?` : `${plannedChanges.join(' and ')}?`,
+      message:
+        plannedChanges.length === 1 ? `${plannedChanges[0]}?` : `${plannedChanges.join(' and ')}?`,
       initialValue: true,
     });
     if (clack.isCancel(confirmed) || !confirmed) {
@@ -222,7 +227,11 @@ export async function runInit(opts: InitOptions = {}): Promise<void> {
     }
   }
 
-  await ensurePackageInstalled(pm, packageRoot, opts.quiet ?? false);
+  if (!(await ensurePackageInstalled(pm, packageRoot, opts.quiet ?? false))) {
+    clack.outro('Your Vite config is ready, but vite-qr still has to be installed.');
+    process.exitCode = 1;
+    return;
+  }
 
   const outroLines = [
     'vite-qr is configured.',

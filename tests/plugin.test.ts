@@ -17,11 +17,11 @@ import { viteQRCode } from '../src/plugin';
 type Handler = () => void;
 
 type ServerLike = {
-  config: { server: { https?: boolean } };
+  config: { base?: string; server: { https?: boolean } };
   httpServer: {
     listening: boolean;
     once: ReturnType<typeof vi.fn>;
-    address: () => { port: number } | string | null;
+    address: () => { address?: string; port: number } | string | null;
     emit: (event: string) => void;
   };
   resolvedUrls?: { network: string[] };
@@ -186,7 +186,11 @@ describe('viteQRCode', () => {
     vi.advanceTimersByTime(2000);
 
     expect(printQRCodes).toHaveBeenCalledTimes(2);
-    expect(printQRCodes).toHaveBeenNthCalledWith(2, 5173, { protocol: 'http' });
+    expect(printQRCodes).toHaveBeenNthCalledWith(
+      2,
+      5173,
+      expect.objectContaining({ protocol: 'http' })
+    );
   });
 
   it('retries when no URLs were printed yet', () => {
@@ -200,7 +204,47 @@ describe('viteQRCode', () => {
     vi.advanceTimersByTime(2000);
 
     expect(printQRCodes).toHaveBeenCalledTimes(2);
-    expect(printQRCodes).toHaveBeenNthCalledWith(2, 5173, { protocol: 'http' });
+    expect(printQRCodes).toHaveBeenNthCalledWith(
+      2,
+      5173,
+      expect.objectContaining({ protocol: 'http' })
+    );
+  });
+
+  it('warns once and keeps retrying quietly while offline', () => {
+    vi.useFakeTimers();
+    const server = createServer(5173);
+    const logger = { log: vi.fn(), warn: vi.fn() };
+    printQRCodes.mockImplementation((_port, options) => {
+      options.logger.warn('offline');
+      return [];
+    });
+    viteQRCode({ logger }).configureServer?.(server as never);
+    server.httpServer.emit('listening');
+    vi.advanceTimersByTime(10_000);
+
+    expect(printQRCodes).toHaveBeenCalledTimes(6);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['127.0.0.1', '::1'])('explains --host instead of printing for %s', (address) => {
+    const server = createServer(5173);
+    server.httpServer.address = () => ({ address, port: 5173 });
+    const logger = { log: vi.fn(), warn: vi.fn() };
+    viteQRCode({ logger }).configureServer?.(server as never);
+    server.httpServer.emit('listening');
+
+    expect(printQRCodes).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('--host'));
+  });
+
+  it('adds the base path when Vite has no network URLs yet', () => {
+    const server = createServer(5173);
+    server.config.base = '/app/';
+    viteQRCode().configureServer?.(server as never);
+    server.httpServer.emit('listening');
+
+    expect(printQRCodes).toHaveBeenCalledWith(5173, { path: '/app/', protocol: 'http' });
   });
 
   it('clears the retry timer when the server closes', () => {

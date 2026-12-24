@@ -109,7 +109,10 @@ function getViteCommandIndex(tokens: string[], startIndex: number): number | nul
     return startIndex;
   }
 
-  if ((tokens[startIndex] === 'npx' || tokens[startIndex] === 'bunx') && tokens[startIndex + 1] === 'vite') {
+  if (
+    (tokens[startIndex] === 'npx' || tokens[startIndex] === 'bunx') &&
+    tokens[startIndex + 1] === 'vite'
+  ) {
     return startIndex + 1;
   }
 
@@ -224,7 +227,10 @@ function insertCommandToken(
   return `${command.slice(0, tokens[insertIndex].start)}${insertedToken} ${command.slice(tokens[insertIndex].start)}`;
 }
 
-function addHostToSimpleCommand(devScript: string, tokens: CommandToken[] | null = null): string | null {
+function addHostToSimpleCommand(
+  devScript: string,
+  tokens: CommandToken[] | null = null
+): string | null {
   const parsedTokens = tokens ?? tokenizeCommand(devScript);
   if (!parsedTokens || parsedTokens.length === 0) {
     return null;
@@ -267,10 +273,7 @@ function addHostToSimpleCommand(devScript: string, tokens: CommandToken[] | null
   return insertCommandToken(devScript, parsedTokens, insertIndex, '--host');
 }
 
-function addHostToCrossEnvShellCommand(
-  devScript: string,
-  tokens: CommandToken[]
-): string | null {
+function addHostToCrossEnvShellCommand(devScript: string, tokens: CommandToken[]): string | null {
   let startIndex = 1;
 
   while (
@@ -441,12 +444,18 @@ function addHostToDevScript(devScript: string): string | null {
       continue;
     }
 
-    const groupScript = updated.slice(groupTokens[0].start, groupTokens[groupTokens.length - 1].end);
-    const updatedGroupScript = addHostToCommandGroup(groupScript, groupTokens.map((token) => ({
-      ...token,
-      end: token.end - groupTokens[0].start,
-      start: token.start - groupTokens[0].start,
-    })));
+    const groupScript = updated.slice(
+      groupTokens[0].start,
+      groupTokens[groupTokens.length - 1].end
+    );
+    const updatedGroupScript = addHostToCommandGroup(
+      groupScript,
+      groupTokens.map((token) => ({
+        ...token,
+        end: token.end - groupTokens[0].start,
+        start: token.start - groupTokens[0].start,
+      }))
+    );
 
     if (updatedGroupScript === null) {
       continue;
@@ -488,7 +497,12 @@ export function ensureDevScriptHasHost(packageJsonSource: string): DevScriptHost
   }
 
   const scripts = parsed.scripts;
-  if (!scripts || typeof scripts !== 'object' || Array.isArray(scripts) || typeof scripts.dev !== 'string') {
+  if (
+    !scripts ||
+    typeof scripts !== 'object' ||
+    Array.isArray(scripts) ||
+    typeof scripts.dev !== 'string'
+  ) {
     return {
       source: packageJsonSource,
       status: 'missing-dev-script',
@@ -511,7 +525,7 @@ export function ensureDevScriptHasHost(packageJsonSource: string): DevScriptHost
   }
 
   return {
-    source: `${JSON.stringify(
+    source: formatPackageJson(
       {
         ...parsed,
         scripts: {
@@ -519,11 +533,17 @@ export function ensureDevScriptHasHost(packageJsonSource: string): DevScriptHost
           dev: updatedDevScript,
         },
       },
-      null,
-      2
-    )}\n`,
+      packageJsonSource
+    ),
     status: 'updated',
   };
+}
+
+function formatPackageJson(data: PackageJsonData, originalSource: string): string {
+  const indent = originalSource.match(/\n([ \t]+)"/)?.[1] ?? '  ';
+  const newline = originalSource.includes('\r\n') ? '\r\n' : '\n';
+  const end = /\n\s*$/.test(originalSource) ? '\n' : '';
+  return `${JSON.stringify(data, null, indent)}${end}`.replace(/\n/g, newline);
 }
 
 function getDependencyVersionFromPackageJson(
@@ -1094,11 +1114,17 @@ function getPluginsArrayInitializer(
     return null;
   }
 
-  if (!ts.isPropertyAccessExpression(expression.expression) || expression.expression.name.text !== 'filter') {
+  if (
+    !ts.isPropertyAccessExpression(expression.expression) ||
+    expression.expression.name.text !== 'filter'
+  ) {
     return null;
   }
 
-  if (expression.arguments.length !== 1 || expression.arguments[0]?.getText(sourceFile) !== 'Boolean') {
+  if (
+    expression.arguments.length !== 1 ||
+    expression.arguments[0]?.getText(sourceFile) !== 'Boolean'
+  ) {
     return null;
   }
 
@@ -1165,6 +1191,19 @@ function findPluginCallExpression(
   return found;
 }
 
+function detectSourceFormat(filePath: string, source: string): ConfigFormat {
+  const format = detectConfigFormat(filePath);
+  if (format !== 'cjs') return format;
+
+  const usesEsm = createSourceFile(filePath, source).statements.some(
+    (statement) =>
+      ts.isImportDeclaration(statement) ||
+      ts.isExportDeclaration(statement) ||
+      (ts.isExportAssignment(statement) && !statement.isExportEquals)
+  );
+  return usesEsm ? 'esm' : 'cjs';
+}
+
 function buildImportLine(callee: string, format: ConfigFormat): string {
   if (format === 'cjs') return `const ${callee} = require('vite-qr');`;
   return `import ${callee} from 'vite-qr';`;
@@ -1202,6 +1241,13 @@ function prependImport(source: string, filePath: string, importLine: string): st
   }
 
   return `${source.slice(0, insertPos)}\n${importLine}${source.slice(insertPos)}`;
+}
+
+function getElementSeparator(array: ts.ArrayLiteralExpression, sourceFile: ts.SourceFile): string {
+  const start = array.elements.at(-1)!.getStart(sourceFile);
+  const lineStart = sourceFile.text.lastIndexOf('\n', start - 1) + 1;
+  const indent = sourceFile.text.slice(lineStart, start);
+  return lineStart > 0 && /^[ \t]*$/.test(indent) ? `,\n${indent}` : ', ';
 }
 
 function detectInnerIndent(
@@ -1437,7 +1483,9 @@ export function injectViteQRCode(source: string, filePath: string, force = false
         if (arrayInitializer.array.elements.length === 0) {
           updated = `${source.slice(0, arrayInitializer.array.getStart(sourceFile))}[${pluginCall}]${suffix}${source.slice(initializer.getEnd())}`;
         } else {
-          updated = `${source.slice(0, arrayInitializer.array.getEnd() - 1)}, ${pluginCall}]${suffix}${source.slice(initializer.getEnd())}`;
+          const separator = getElementSeparator(arrayInitializer.array, sourceFile);
+          const insertPos = arrayInitializer.array.elements.at(-1)!.getEnd();
+          updated = `${source.slice(0, insertPos)}${separator}${pluginCall}${source.slice(insertPos)}`;
         }
       } else {
         const initializerText = source.slice(
@@ -1461,7 +1509,7 @@ export function injectViteQRCode(source: string, filePath: string, force = false
     updated = prependImport(
       updated,
       filePath,
-      buildImportLine(binding.callee, detectConfigFormat(filePath))
+      buildImportLine(binding.callee, detectSourceFormat(filePath, source))
     );
   }
 
